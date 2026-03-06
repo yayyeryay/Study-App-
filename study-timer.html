@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🌿 Studiō — Focus Timer</title>
+
+<!-- Google Fonts: Playfair Display (display) + DM Sans (body) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<style>
+/* ============================================================
+   CSS CUSTOM PROPERTIES — edit here to restyle the whole app
+   ============================================================ */
+:root {
+  /* --- Color Palette (light mode) --- */
+  --bg:          #f5f0e8;          /* warm parchment background      */
+  --surface:     #fdfaf4;          /* card surface                   */
+  --surface2:    #ede9df;          /* muted card / input bg          */
+  --border:      #ddd8cc;          /* subtle borders                 */
+  --accent:      #7daa7d;          /* sage green accent              */
+  --accent2:     #c4a882;          /* warm tan secondary accent      */
+  --accent-glow: rgba(125,170,125,0.25);
+  --text:        #3d3830;          /* near-black warm text           */
+  --text2:       #7a7060;          /* muted text                     */
+  --timer-ring:  #7daa7d;
+  --ring-bg:     #ddd8cc;
+  --btn-primary: #7daa7d;
+  --btn-primary-text: #fff;
+  --btn-secondary: #ede9df;
+  --btn-secondary-text: #3d3830;
+  --shadow:      0 4px 24px rgba(80,60,20,0.10);
+  --shadow-sm:   0 2px 10px rgba(80,60,20,0.07);
+
+  /* --- Spacing & Shape --- */
+  --radius:      20px;
+  --radius-sm:   12px;
+
+  /* --- Typography --- */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'DM Sans', system-ui, sans-serif;
+}
+
+/* Dark mode overrides */
+body.dark {
+  --bg:          #1e1d1a;
+  --surface:     #28261f;
+  --surface2:    #302e26;
+  --border:      #3d3a30;
+  --accent:      #89b989;
+  --accent2:     #c9af8e;
+  --accent-glow: rgba(137,185,137,0.22);
+  --text:        #f0ebe0;
+  --text2:       #9a9080;
+  --btn-secondary: #302e26;
+  --btn-secondary-text: #f0ebe0;
+  --ring-bg:     #3d3a30;
+  --shadow:      0 4px 28px rgba(0,0,0,0.38);
+  --shadow-sm:   0 2px 12px rgba(0,0,0,0.25);
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.4s ease, color 0.3s ease;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   ANIMATED BACKGROUND (soft floating orbs)
+   ============================================================ */
+.bg-orbs {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+}
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.35;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.orb1 { width: 520px; height: 520px; background: #b8d4b8; top: -140px; left: -140px; animation-duration: 22s; }
+.orb2 { width: 400px; height: 400px; background: #d4c8a8; bottom: -120px; right: -100px; animation-duration: 17s; animation-delay: -6s; }
+.orb3 { width: 280px; height: 280px; background: #b8c8d4; top: 40%; left: 60%; animation-duration: 25s; animation-delay: -10s; }
+
+body.dark .orb1 { background: #2a3d2a; }
+body.dark .orb2 { background: #3d3520; }
+body.dark .orb3 { background: #1e2a35; }
+
+@keyframes drift {
+  0%   { transform: translate(0, 0) scale(1); }
+  50%  { transform: translate(30px, -20px) scale(1.05); }
+  100% { transform: translate(-20px, 30px) scale(0.97); }
+}
+
+/* ============================================================
+   LAYOUT WRAPPER
+   ============================================================ */
+.app {
+  position: relative; z-index: 1;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 20px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logo {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-style: italic;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.logo span { color: var(--accent); }
+
+.header-actions { display: flex; gap: 8px; }
+
+/* Icon button (settings, dark mode toggle) */
+.icon-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
+.icon-btn:hover { background: var(--surface2); transform: scale(1.08); box-shadow: var(--shadow); }
+
+/* ============================================================
+   MAIN TIMER CARD
+   ============================================================ */
+.timer-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 36px 28px 32px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  transition: background 0.4s, border-color 0.4s;
+}
+
+/* Session label */
+.session-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+/* ============================================================
+   CIRCULAR PROGRESS RING
+   ============================================================ */
+.ring-container {
+  position: relative;
+  width: 220px; height: 220px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ring-svg {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  transform: rotate(-90deg);
+  border-radius: 50%;
+}
+.ring-track {
+  fill: none;
+  stroke: var(--ring-bg);
+  stroke-width: 8;
+  transition: stroke 0.4s;
+}
+.ring-progress {
+  fill: none;
+  stroke: var(--timer-ring);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  filter: drop-shadow(0 0 6px var(--accent-glow));
+}
+
+/* Timer digits */
+.timer-display {
+  font-family: var(--font-display);
+  font-size: 3.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1;
+  user-select: none;
+  transition: color 0.3s;
+}
+.timer-display.pulse {
+  animation: pulse-once 0.4s ease;
+}
+@keyframes pulse-once {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+/* ============================================================
+   FOREST FRIEND (animated plant character)
+   ============================================================ */
+.forest-friend {
+  font-size: 2.4rem;
+  cursor: pointer;
+  display: inline-block;
+  transition: transform 0.3s ease;
+  user-select: none;
+  animation: breathe 4s ease-in-out infinite;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.1));
+}
+.forest-friend:hover {
+  animation: wiggle 0.5s ease;
+}
+body.animations-off .forest-friend {
+  animation: none;
+}
+
+/* Growing plant stages */
+@keyframes breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%       { transform: translateY(-5px) scale(1.04); }
+}
+@keyframes wiggle {
+  0%   { transform: rotate(0deg); }
+  20%  { transform: rotate(-12deg) scale(1.1); }
+  40%  { transform: rotate(12deg) scale(1.1); }
+  60%  { transform: rotate(-8deg); }
+  80%  { transform: rotate(8deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ============================================================
+   TIMER BUTTONS
+   ============================================================ */
+.timer-buttons {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.btn {
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  display: flex; align-items: center; gap: 7px;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(0.95); }
+
+.btn-primary {
+  background: var(--btn-primary);
+  color: var(--btn-primary-text);
+  padding: 14px 32px;
+  font-size: 1rem;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 6px 20px var(--accent-glow); }
+
+.btn-secondary {
+  background: var(--btn-secondary);
+  color: var(--btn-secondary-text);
+  padding: 12px 22px;
+  border: 1.5px solid var(--border);
+}
+.btn-secondary:hover { background: var(--surface2); transform: translateY(-1px); }
+
+/* ============================================================
+   SESSION PRESETS
+   ============================================================ */
+.presets {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+}
+.preset-btn {
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: 50px;
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  font-family: var(--font-body);
+  font-weight: 500;
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.preset-btn:hover,
+.preset-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ============================================================
+   STATS ROW
+   ============================================================ */
+.stats-row {
+  display: flex; gap: 12px;
+}
+.stat-card {
+  flex: 1;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.4s;
+}
+.stat-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text2);
+  margin-bottom: 4px;
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ============================================================
+   AMBIENT SOUND CARD
+   ============================================================ */
+.sound-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: background 0.4s;
+}
+.card-title {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.sound-options {
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.sound-btn {
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: 50px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-family: var(--font-body);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 5px;
+}
+.sound-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sound-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Volume row */
+.volume-row {
+  display: flex; align-items: center; gap: 12px;
+}
+.vol-icon { font-size: 1rem; color: var(--text2); }
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface2);
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 2px 6px var(--accent-glow);
+  transition: transform 0.2s;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+/* ============================================================
+   SETTINGS PANEL (slide-in drawer)
+   ============================================================ */
+.settings-overlay {
+  position: fixed; inset: 0;
+  background: rgba(30,25,18,0.35);
+  backdrop-filter: blur(4px);
+  z-index: 100;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+.settings-overlay.open { opacity: 1; pointer-events: all; }
+
+.settings-drawer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: min(340px, 92vw);
+  background: var(--surface);
+  border-left: 1.5px solid var(--border);
+  box-shadow: -8px 0 40px rgba(0,0,0,0.12);
+  padding: 28px 24px;
+  display: flex; flex-direction: column; gap: 22px;
+  transform: translateX(100%);
+  transition: transform 0.35s cubic-bezier(.4,0,.2,1), background 0.4s;
+  z-index: 101;
+  overflow-y: auto;
+}
+.settings-drawer.open { transform: translateX(0); }
+
+.settings-header {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.settings-title {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-style: italic;
+}
+.settings-section { display: flex; flex-direction: column; gap: 12px; }
+.settings-section-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text2);
+}
+
+/* Toggle switch */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.toggle-label { font-size: 0.9rem; color: var(--text); }
+.toggle {
+  width: 44px; height: 24px;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: 50px;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.25s, border-color 0.25s;
+}
+.toggle.on { background: var(--accent); border-color: var(--accent); }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+}
+.toggle.on::after { transform: translateX(20px); }
+
+/* Theme color swatches */
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.swatch {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 3px solid transparent;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.swatch:hover { transform: scale(1.15); }
+.swatch.active { border-color: var(--text); }
+
+/* Custom time input */
+.time-input-row { display: flex; gap: 8px; align-items: center; }
+.time-input {
+  width: 72px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.time-input:focus { border-color: var(--accent); }
+
+/* ============================================================
+   CELEBRATION OVERLAY
+   ============================================================ */
+.celebration {
+  position: fixed; inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.celebration.show { opacity: 1; }
+.celebration-content {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  animation: pop-in 0.6s cubic-bezier(.3,1.6,.4,1) both;
+}
+@keyframes pop-in {
+  0%   { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.celebration-emoji { font-size: 5rem; animation: spin-bounce 1s ease infinite alternate; }
+@keyframes spin-bounce {
+  0%   { transform: rotate(-10deg) scale(0.95); }
+  100% { transform: rotate(10deg) scale(1.05); }
+}
+.celebration-text {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-style: italic;
+  color: var(--surface);
+  text-shadow: 0 2px 12px rgba(0,0,0,0.25);
+}
+.confetti-piece {
+  position: absolute;
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  animation: confetti-fall 2s ease-out forwards;
+}
+@keyframes confetti-fall {
+  0%   { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+/* ============================================================
+   TASK LIST
+   ============================================================ */
+.task-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: background 0.4s;
+}
+.task-input-row {
+  display: flex; gap: 8px;
+}
+.task-input {
+  flex: 1;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.task-input:focus { border-color: var(--accent); }
+.task-input::placeholder { color: var(--text2); }
+
+.btn-add {
+  padding: 9px 16px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: filter 0.2s, transform 0.15s;
+}
+.btn-add:hover { filter: brightness(1.1); transform: scale(1.05); }
+
+.task-list { display: flex; flex-direction: column; gap: 7px; max-height: 160px; overflow-y: auto; }
+.task-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s;
+}
+.task-item.done .task-text { text-decoration: line-through; color: var(--text2); }
+.task-check {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+  background: transparent;
+  transition: background 0.2s, border-color 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.65rem; color: #fff;
+}
+.task-item.done .task-check { background: var(--accent); border-color: var(--accent); }
+.task-text { flex: 1; font-size: 0.88rem; color: var(--text); }
+.task-del {
+  background: none; border: none; cursor: pointer;
+  font-size: 0.9rem; color: var(--text2);
+  transition: color 0.2s;
+  padding: 2px 4px;
+}
+.task-del:hover { color: #c0674d; }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+footer {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text2);
+  padding-top: 8px;
+}
+
+/* ============================================================
+   SCROLLBAR STYLING
+   ============================================================ */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 420px) {
+  .timer-display { font-size: 2.8rem; }
+  .ring-container { width: 190px; height: 190px; }
+  .timer-card { padding: 26px 18px 24px; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ===== BACKGROUND ORBS ===== -->
+<div class="bg-orbs" id="bgOrbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<!-- ===== SETTINGS OVERLAY ===== -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+
+<!-- ===== SETTINGS DRAWER ===== -->
+<aside class="settings-drawer" id="settingsDrawer">
+  <div class="settings-header">
+    <span class="settings-title">Settings</span>
+    <button class="icon-btn" onclick="closeSettings()">✕</button>
+  </div>
+
+  <!-- Dark Mode -->
+  <div class="settings-section">
+    <div class="settings-section-label">Appearance</div>
+    <div class="toggle-row">
+      <span class="toggle-label">🌙 Dark mode</span>
+      <div class="toggle" id="darkToggle" onclick="toggleDark()"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">✨ Animations</span>
+      <div class="toggle on" id="animToggle" onclick="toggleAnim()"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">🫧 Background orbs</span>
+      <div class="toggle on" id="orbToggle" onclick="toggleOrbs()"></div>
+    </div>
+  </div>
+
+  <!-- Accent Color -->
+  <div class="settings-section">
+    <div class="settings-section-label">Accent Color</div>
+    <div class="swatches" id="swatchGroup">
+      <div class="swatch active" style="background:#7daa7d" data-accent="#7daa7d" data-glow="rgba(125,170,125,0.25)" onclick="setAccent(this)"></div>
+      <div class="swatch" style="background:#7aa0c4" data-accent="#7aa0c4" data-glow="rgba(122,160,196,0.25)" onclick="setAccent(this)"></div>
+      <div class="swatch" style="background:#c4a882" data-accent="#c4a882" data-glow="rgba(196,168,130,0.25)" onclick="setAccent(this)"></div>
+      <div class="swatch" style="background:#c47a8a" data-accent="#c47a8a" data-glow="rgba(196,122,138,0.25)" onclick="setAccent(this)"></div>
+      <div class="swatch" style="background:#9b8ec4" data-accent="#9b8ec4" data-glow="rgba(155,142,196,0.25)" onclick="setAccent(this)"></div>
+      <div class="swatch" style="background:#c4986a" data-accent="#c4986a" data-glow="rgba(196,152,106,0.25)" onclick="setAccent(this)"></div>
+    </div>
+  </div>
+
+  <!-- Custom Time -->
+  <div class="settings-section">
+    <div class="settings-section-label">Custom Session Length</div>
+    <div class="time-input-row">
+      <input class="time-input" type="number" id="customMins" min="1" max="180" placeholder="25" />
+      <span style="color:var(--text2);font-size:0.88rem">min</span>
+      <button class="btn btn-secondary" style="padding:8px 14px;font-size:0.82rem" onclick="applyCustomTime()">Apply</button>
+    </div>
+  </div>
+
+  <!-- Sound toggle -->
+  <div class="settings-section">
+    <div class="settings-section-label">Sound</div>
+    <div class="toggle-row">
+      <span class="toggle-label">🔊 Enable sounds</span>
+      <div class="toggle on" id="soundToggle" onclick="toggleSounds()"></div>
+    </div>
+  </div>
+
+  <!-- Forest friend chooser -->
+  <div class="settings-section">
+    <div class="settings-section-label">Study Companion</div>
+    <div class="swatches" id="friendGroup" style="gap:12px">
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'🌱')" data-f="🌱">🌱</span>
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'🌿')" data-f="🌿">🌿</span>
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'🌳')" data-f="🌳">🌳</span>
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'🐱')" data-f="🐱">🐱</span>
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'⭐')" data-f="⭐">⭐</span>
+      <span style="font-size:1.8rem;cursor:pointer" onclick="setFriend(this,'🦔')" data-f="🦔">🦔</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ===== CELEBRATION OVERLAY ===== -->
+<div class="celebration" id="celebration">
+  <div class="celebration-content">
+    <div class="celebration-emoji" id="celebEmoji">🌸</div>
+    <div class="celebration-text">Session complete!</div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">Studi<span>ō</span></div>
+    <div class="header-actions">
+      <button class="icon-btn" title="Toggle dark mode" onclick="toggleDark()">🌙</button>
+      <button class="icon-btn" title="Settings" onclick="openSettings()">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Timer Card -->
+  <div class="timer-card">
+    <div class="session-label" id="sessionLabel">Focus Session</div>
+
+    <!-- Ring + digits + friend -->
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+      <div class="ring-container">
+        <!-- SVG ring -->
+        <svg class="ring-svg" viewBox="0 0 220 220" id="ringSvg">
+          <circle class="ring-track" cx="110" cy="110" r="98" />
+          <circle class="ring-progress" cx="110" cy="110" r="98" id="ringProgress"
+            stroke-dasharray="615.75"
+            stroke-dashoffset="0" />
+        </svg>
+        <!-- Timer display inside ring -->
+        <div class="timer-display" id="timerDisplay">25:00</div>
+      </div>
+
+      <!-- Forest friend -->
+      <div class="forest-friend" id="forestFriend" title="Click me!">🌱</div>
+    </div>
+
+    <!-- Session presets -->
+    <div class="presets" id="presetsRow">
+      <button class="preset-btn active" data-min="25" onclick="selectPreset(this,25)">🍅 Pomodoro 25</button>
+      <button class="preset-btn" data-min="45" onclick="selectPreset(this,45)">📚 Deep 45</button>
+      <button class="preset-btn" data-min="5" onclick="selectPreset(this,5)">☕ Break 5</button>
+      <button class="preset-btn" data-min="15" onclick="selectPreset(this,15)">🌿 Rest 15</button>
+    </div>
+
+    <!-- Control buttons -->
+    <div class="timer-buttons">
+      <button class="btn btn-secondary" onclick="resetTimer()">↺ Reset</button>
+      <button class="btn btn-primary" id="startPauseBtn" onclick="startPause()">▶ Start</button>
+      <button class="btn btn-secondary" onclick="skipSession()">⏭ Skip</button>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Sessions</div>
+      <div class="stat-value" id="statSessions">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Focus Time</div>
+      <div class="stat-value" id="statTime">0m</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Streak</div>
+      <div class="stat-value" id="statStreak">0🔥</div>
+    </div>
+  </div>
+
+  <!-- Ambient Sound Card -->
+  <div class="sound-card">
+    <div class="card-title">Ambient Sounds</div>
+    <div class="sound-options" id="soundOptions">
+      <button class="sound-btn active" data-sound="none" onclick="selectSound(this,'none')">🔕 None</button>
+      <button class="sound-btn" data-sound="ocean" onclick="selectSound(this,'ocean')">🌊 Ocean</button>
+      <button class="sound-btn" data-sound="rain" onclick="selectSound(this,'rain')">🌧️ Rain</button>
+      <button class="sound-btn" data-sound="fire" onclick="selectSound(this,'fire')">🔥 Fireplace</button>
+      <button class="sound-btn" data-sound="lofi" onclick="selectSound(this,'lofi')">🎧 Lo-fi</button>
+    </div>
+    <div class="volume-row">
+      <span class="vol-icon">🔈</span>
+      <input type="range" id="volSlider" min="0" max="100" value="50" oninput="setVolume(this.value)" />
+      <span class="vol-icon">🔊</span>
+    </div>
+  </div>
+
+  <!-- Task List Card -->
+  <div class="task-card">
+    <div class="card-title">Today's Focus</div>
+    <div class="task-input-row">
+      <input class="task-input" type="text" id="taskInput" placeholder="Add a task…" maxlength="80"
+        onkeydown="if(event.key==='Enter')addTask()" />
+      <button class="btn-add" onclick="addTask()">+</button>
+    </div>
+    <div class="task-list" id="taskList"></div>
+  </div>
+
+  <footer>Made with 🌿 for focused minds</footer>
+</div><!-- /.app -->
+
+
+<script>
+/* ============================================================
+   TIMER STATE
+   ============================================================ */
+let totalSeconds = 25 * 60;   // total duration for current session
+let remaining   = totalSeconds;
+let running     = false;
+let interval    = null;
+let sessions    = 0;
+let totalFocusMin = 0;
+let streak      = 0;
+let soundsEnabled = true;
+let animEnabled   = true;
+let orbsEnabled   = true;
+let currentFriend = '🌱';
+
+// Circumference of ring (r=98): 2 * π * 98 ≈ 615.75
+const CIRCUMFERENCE = 615.75;
+
+/* ============================================================
+   DOM REFERENCES
+   ============================================================ */
+const timerDisplay   = document.getElementById('timerDisplay');
+const ringProgress   = document.getElementById('ringProgress');
+const startPauseBtn  = document.getElementById('startPauseBtn');
+const forestFriend   = document.getElementById('forestFriend');
+const celebration    = document.getElementById('celebration');
+const celebEmoji     = document.getElementById('celebEmoji');
+const statSessions   = document.getElementById('statSessions');
+const statTime       = document.getElementById('statTime');
+const statStreak     = document.getElementById('statStreak');
+const sessionLabel   = document.getElementById('sessionLabel');
+const taskInput      = document.getElementById('taskInput');
+const taskList       = document.getElementById('taskList');
+const darkToggle     = document.getElementById('darkToggle');
+const animToggle     = document.getElementById('animToggle');
+const orbToggle      = document.getElementById('orbToggle');
+const soundToggle    = document.getElementById('soundToggle');
+const bgOrbs         = document.getElementById('bgOrbs');
+
+/* ============================================================
+   TIMER LOGIC
+   ============================================================ */
+function formatTime(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function updateDisplay() {
+  timerDisplay.textContent = formatTime(remaining);
+  // Update progress ring
+  const progress = remaining / totalSeconds;
+  const offset = CIRCUMFERENCE * (1 - progress);
+  ringProgress.style.strokeDashoffset = offset;
+  // Update plant growth based on progress elapsed
+  updateFriendStage(progress);
+}
+
+// Grow the plant emoji based on elapsed %
+function updateFriendStage(progress) {
+  if (currentFriend !== '🌱') return; // only animate if plant selected
+  const elapsed = 1 - progress;
+  let emoji;
+  if      (elapsed < 0.25) emoji = '🌱';
+  else if (elapsed < 0.55) emoji = '🌿';
+  else if (elapsed < 0.85) emoji = '🪴';
+  else                     emoji = '🌳';
+  forestFriend.textContent = emoji;
+}
+
+function startPause() {
+  if (running) {
+    // Pause
+    clearInterval(interval);
+    running = false;
+    startPauseBtn.textContent = '▶ Resume';
+    pauseAmbient();
+  } else {
+    // Start
+    running = true;
+    startPauseBtn.textContent = '⏸ Pause';
+    playAmbient();
+    interval = setInterval(() => {
+      if (remaining > 0) {
+        remaining--;
+        updateDisplay();
+      } else {
+        finishSession();
+      }
+    }, 1000);
+  }
+}
+
+function resetTimer() {
+  clearInterval(interval);
+  running = false;
+  remaining = totalSeconds;
+  startPauseBtn.textContent = '▶ Start';
+  updateDisplay();
+  forestFriend.textContent = currentFriend;
+  pauseAmbient();
+}
+
+function skipSession() {
+  clearInterval(interval);
+  running = false;
+  remaining = 0;
+  updateDisplay();
+  finishSession();
+}
+
+function finishSession() {
+  clearInterval(interval);
+  running = false;
+  startPauseBtn.textContent = '▶ Start';
+  pauseAmbient();
+
+  // Update stats
+  sessions++;
+  const focusMin = Math.round((totalSeconds - remaining) / 60);
+  totalFocusMin += focusMin > 0 ? focusMin : Math.round(totalSeconds / 60);
+  streak++;
+  statSessions.textContent = sessions;
+  statTime.textContent     = totalFocusMin + 'm';
+  statStreak.textContent   = streak + '🔥';
+
+  // Celebrate!
+  showCelebration();
+
+  // Auto reset after celebration
+  setTimeout(() => {
+    remaining = totalSeconds;
+    updateDisplay();
+    forestFriend.textContent = currentFriend;
+  }, 3200);
+}
+
+/* ============================================================
+   PRESET SELECTION
+   ============================================================ */
+const presetLabels = {
+  25: 'Focus Session',
+  45: 'Deep Work',
+  5:  'Short Break',
+  15: 'Long Break'
+};
+
+function selectPreset(btn, mins) {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  setDuration(mins);
+  sessionLabel.textContent = presetLabels[mins] || 'Focus Session';
+}
+
+function setDuration(mins) {
+  clearInterval(interval);
+  running = false;
+  startPauseBtn.textContent = '▶ Start';
+  totalSeconds = mins * 60;
+  remaining    = totalSeconds;
+  updateDisplay();
+  forestFriend.textContent = currentFriend;
+  pauseAmbient();
+}
+
+function applyCustomTime() {
+  const val = parseInt(document.getElementById('customMins').value, 10);
+  if (val >= 1 && val <= 180) {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    setDuration(val);
+    sessionLabel.textContent = 'Custom Session';
+    closeSettings();
+  }
+}
+
+/* ============================================================
+   CELEBRATION ANIMATION
+   ============================================================ */
+function showCelebration() {
+  if (!animEnabled) return;
+  celebEmoji.textContent = ['🌸','🌻','🎉','✨','🏆','🌟'][Math.floor(Math.random()*6)];
+  celebration.classList.add('show');
+  spawnConfetti();
+  setTimeout(() => celebration.classList.remove('show'), 3000);
+}
+
+function spawnConfetti() {
+  const colors = ['#7daa7d','#c4a882','#7aa0c4','#c47a8a','#9b8ec4','#f0d080'];
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left:${Math.random()*100}vw;
+      top:0;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      width:${6+Math.random()*10}px;
+      height:${6+Math.random()*10}px;
+      border-radius:${Math.random()>0.5?'50%':'3px'};
+      animation-duration:${1.5+Math.random()*1.5}s;
+      animation-delay:${Math.random()*0.8}s;
+    `;
+    celebration.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+}
+
+/* ============================================================
+   AMBIENT AUDIO (Web Audio API — generated tones)
+   Note: Real audio files aren't bundled, so we synthesise
+   placeholder audio using the Web Audio API.
+   ============================================================ */
+let audioCtx = null;
+let activeNodes = [];
+let currentSound = 'none';
+let masterVolume = 0.5;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// Simple noise generator function for ambient sounds
+function createNoise(type) {
+  const ctx  = getCtx();
+  const gain = ctx.createGain();
+  gain.gain.value = masterVolume * 0.18;
+  gain.connect(ctx.destination);
+
+  if (type === 'ocean') {
+    // White noise + low-pass filter + slow LFO for wave rhythm
+    const bufferSize = ctx.sampleRate * 4;
+    const buf  = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random()*2-1;
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.loop   = true;
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass'; lpf.frequency.value = 600;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine'; lfo.frequency.value = 0.15;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 200;
+    lfo.connect(lfoGain); lfoGain.connect(lpf.frequency);
+    source.connect(lpf); lpf.connect(gain);
+    source.start(); lfo.start();
+    activeNodes = [source, lfo];
+
+  } else if (type === 'rain') {
+    // Pink-ish noise + high-pass for rain texture
+    const bufferSize = ctx.sampleRate * 3;
+    const buf  = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random()*2-1;
+    const source = ctx.createBufferSource();
+    source.buffer = buf; source.loop = true;
+    const hpf = ctx.createBiquadFilter();
+    hpf.type = 'highpass'; hpf.frequency.value = 1200;
+    source.connect(hpf); hpf.connect(gain);
+    gain.gain.value = masterVolume * 0.25;
+    source.start();
+    activeNodes = [source];
+
+  } else if (type === 'fire') {
+    // Noise with slower LFO — crackle feel
+    const bufferSize = ctx.sampleRate * 2;
+    const buf  = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random()*2-1;
+    const source = ctx.createBufferSource();
+    source.buffer = buf; source.loop = true;
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass'; lpf.frequency.value = 300;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine'; lfo.frequency.value = 0.4;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 80;
+    lfo.connect(lfoGain); lfoGain.connect(lpf.frequency);
+    source.connect(lpf); lpf.connect(gain);
+    gain.gain.value = masterVolume * 0.15;
+    source.start(); lfo.start();
+    activeNodes = [source, lfo];
+
+  } else if (type === 'lofi') {
+    // Slow chord drone (lo-fi pad feel)
+    const freqs  = [110, 138.59, 164.81, 220]; // A2 chord
+    const oscs   = [];
+    freqs.forEach(f => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine'; osc.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.value = masterVolume * 0.04;
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start();
+      oscs.push(osc);
+    });
+    activeNodes = oscs;
+    gain.disconnect(); // not used for lofi
+    return;
+  }
+}
+
+function selectSound(btn, sound) {
+  document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentSound = sound;
+  stopAmbient();
+  if (sound !== 'none' && soundsEnabled && running) playAmbient();
+}
+
+function playAmbient() {
+  if (!soundsEnabled || currentSound === 'none') return;
+  stopAmbient();
+  createNoise(currentSound);
+}
+
+function pauseAmbient() { stopAmbient(); }
+
+function stopAmbient() {
+  activeNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  activeNodes = [];
+}
+
+function setVolume(val) {
+  masterVolume = val / 100;
+  if (running && currentSound !== 'none') {
+    stopAmbient();
+    playAmbient();
+  }
+}
+
+/* ============================================================
+   SETTINGS PANEL
+   ============================================================ */
+function openSettings()  {
+  document.getElementById('settingsDrawer').classList.add('open');
+  document.getElementById('settingsOverlay').classList.add('open');
+}
+function closeSettings() {
+  document.getElementById('settingsDrawer').classList.remove('open');
+  document.getElementById('settingsOverlay').classList.remove('open');
+}
+
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  const on = document.body.classList.contains('dark');
+  darkToggle.classList.toggle('on', on);
+}
+
+function toggleAnim() {
+  animEnabled = !animEnabled;
+  animToggle.classList.toggle('on', animEnabled);
+  document.body.classList.toggle('animations-off', !animEnabled);
+  if (!animEnabled) {
+    bgOrbs.querySelectorAll('.orb').forEach(o => o.style.animation = 'none');
+  } else {
+    bgOrbs.querySelectorAll('.orb').forEach(o => o.style.animation = '');
+  }
+}
+
+function toggleOrbs() {
+  orbsEnabled = !orbsEnabled;
+  orbToggle.classList.toggle('on', orbsEnabled);
+  bgOrbs.style.display = orbsEnabled ? '' : 'none';
+}
+
+function toggleSounds() {
+  soundsEnabled = !soundsEnabled;
+  soundToggle.classList.toggle('on', soundsEnabled);
+  if (!soundsEnabled) stopAmbient();
+  else if (running && currentSound !== 'none') playAmbient();
+}
+
+function setAccent(el) {
+  document.querySelectorAll('#swatchGroup .swatch').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  const accent = el.dataset.accent;
+  const glow   = el.dataset.glow;
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--btn-primary', accent);
+  document.documentElement.style.setProperty('--timer-ring', accent);
+  document.documentElement.style.setProperty('--accent-glow', glow);
+}
+
+function setFriend(el, emoji) {
+  currentFriend = emoji;
+  forestFriend.textContent = emoji;
+}
+
+/* ============================================================
+   FOREST FRIEND — click = wiggle
+   ============================================================ */
+forestFriend.addEventListener('click', () => {
+  forestFriend.style.animation = 'none';
+  void forestFriend.offsetWidth; // force reflow
+  forestFriend.style.animation = 'wiggle 0.5s ease';
+  setTimeout(() => {
+    forestFriend.style.animation = animEnabled ? 'breathe 4s ease-in-out infinite' : 'none';
+  }, 600);
+});
+
+/* ============================================================
+   TASK LIST
+   ============================================================ */
+let tasks = [];
+
+function addTask() {
+  const text = taskInput.value.trim();
+  if (!text) return;
+  tasks.push({ text, done: false, id: Date.now() });
+  taskInput.value = '';
+  renderTasks();
+}
+
+function toggleTask(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.done = !t.done; renderTasks(); }
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  renderTasks();
+}
+
+function renderTasks() {
+  taskList.innerHTML = '';
+  tasks.forEach(t => {
+    const item = document.createElement('div');
+    item.className = 'task-item' + (t.done ? ' done' : '');
+    item.innerHTML = `
+      <div class="task-check" onclick="toggleTask(${t.id})">${t.done ? '✓' : ''}</div>
+      <span class="task-text">${escHtml(t.text)}</span>
+      <button class="task-del" onclick="deleteTask(${t.id})">✕</button>
+    `;
+    taskList.appendChild(item);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============================================================
+   INITIALISE
+   ============================================================ */
+updateDisplay(); // draw ring at 100% on load
+</script>
+</body>
+</html>
